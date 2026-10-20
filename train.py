@@ -1,5 +1,5 @@
 import numpy as np
-
+from layers.dropout import Dropout
 from model import Sequential
 from layers.dense import Dense
 from layers.activation import ReLU, Sigmoid
@@ -32,6 +32,7 @@ y = np.array([
 model = Sequential([
     Dense(2, 4),
     ReLU(),
+    Dropout(rate=0.2),
     Dense(4, 1),
     Sigmoid()
 ])
