@@ -1,49 +1,44 @@
 
 import numpy as np
+from optimizers._parameters import trainable_parameters
 
 
 class AdaGrad:
     def __init__(self, learning_rate=0.01, epsilon=1e-8):
+        if learning_rate <= 0:
+            raise ValueError("learning_rate must be positive")
+        if epsilon <= 0:
+            raise ValueError("epsilon must be positive")
+
         self.learning_rate = learning_rate
         self.epsilon = epsilon
         self.accumulators = []
 
     def step(self, model):
-        for i, layer in enumerate(model.layers):
+        while len(self.accumulators) < len(model.layers):
+            self.accumulators.append(None)
 
-            # Keep optimizer state aligned with model layer indices.
-            while len(self.accumulators) <= i:
-                self.accumulators.append(None)
+        for index, layer in enumerate(model.layers):
+            params = trainable_parameters(layer)
 
-            # Skip layers without trainable parameters.
-            if not hasattr(layer, "W") or not hasattr(layer, "b"):
+            if not params:
                 continue
 
-            if layer.W is None or layer.b is None:
-                continue
-
-            # Initialize accumulators only once.
-            if self.accumulators[i] is None:
-                self.accumulators[i] = {
-                    "W": np.zeros_like(layer.W),
-                    "b": np.zeros_like(layer.b),
+            if self.accumulators[index] is None:
+                self.accumulators[index] = {
+                    name: np.zeros_like(param)
+                    for name, (param, grad) in params.items()
                 }
 
-            state = self.accumulators[i]
+            state = self.accumulators[index]
 
-            # Accumulate squared gradients.
-            state["W"] += layer.dW ** 2
-            state["b"] += layer.db ** 2
+            for name, (param, grad) in params.items():
+                if grad is None:
+                    continue
 
-            # Adaptive parameter updates.
-            layer.W -= (
-                self.learning_rate
-                * layer.dW
-                / (np.sqrt(state["W"]) + self.epsilon)
-            )
-
-            layer.b -= (
-                self.learning_rate
-                * layer.db
-                / (np.sqrt(state["b"]) + self.epsilon)
-            )
+                state[name] += grad ** 2
+                param -= (
+                    self.learning_rate
+                    * grad
+                    / (np.sqrt(state[name]) + self.epsilon)
+                )

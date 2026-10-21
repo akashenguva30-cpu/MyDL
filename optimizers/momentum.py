@@ -1,42 +1,42 @@
 
-class Momentum:
+import numpy as np
+from optimizers._parameters import trainable_parameters
 
+
+class Momentum:
     def __init__(self, learning_rate=0.01, beta=0.9):
         if learning_rate <= 0:
             raise ValueError("learning_rate must be positive")
-
         if not 0 <= beta < 1:
             raise ValueError("beta must be in [0, 1)")
 
         self.learning_rate = learning_rate
         self.beta = beta
-
-        # Persistent velocity for each trainable layer
-        self.velocities = {}
+        self.velocities = []
 
     def step(self, model):
+        while len(self.velocities) < len(model.layers):
+            self.velocities.append(None)
 
         for index, layer in enumerate(model.layers):
+            params = trainable_parameters(layer)
 
-            if hasattr(layer, "W"):
+            if not params:
+                continue
 
-                if index not in self.velocities:
-                    self.velocities[index] = {
-                        "W": layer.W * 0,
-                        "b": layer.b * 0,
-                    }
+            if self.velocities[index] is None:
+                self.velocities[index] = {
+                    name: np.zeros_like(param)
+                    for name, (param, grad) in params.items()
+                }
 
-                velocity = self.velocities[index]
+            velocity = self.velocities[index]
 
-                # Update velocity
-                velocity["W"] = (
-                    self.beta * velocity["W"] + layer.dW
+            for name, (param, grad) in params.items():
+                if grad is None:
+                    continue
+
+                velocity[name] = (
+                    self.beta * velocity[name] + grad
                 )
-
-                velocity["b"] = (
-                    self.beta * velocity["b"] + layer.db
-                )
-
-                # Update parameters
-                layer.W -= self.learning_rate * velocity["W"]
-                layer.b -= self.learning_rate * velocity["b"]
+                param -= self.learning_rate * velocity[name]

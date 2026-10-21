@@ -1,19 +1,20 @@
 
-class SGD:
+from optimizers._parameters import trainable_parameters
 
+
+class SGD:
     def __init__(self, learning_rate=0.01):
         self.learning_rate = learning_rate
 
     def step(self, model, regularization=None):
-
         for layer in model.layers:
+            params = trainable_parameters(layer)
 
-            if hasattr(layer, "W"):
+            for name, (param, grad) in params.items():
+                if grad is None:
+                    continue
 
-                dW = layer.dW
+                if name == "W" and regularization is not None:
+                    grad = grad + regularization.gradient(param)
 
-                if regularization is not None:
-                    dW = dW + regularization.gradient(layer.W)
-
-                layer.W -= self.learning_rate * dW
-                layer.b -= self.learning_rate * layer.db
+                param -= self.learning_rate * grad

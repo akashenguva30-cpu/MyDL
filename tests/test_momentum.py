@@ -97,3 +97,33 @@ def test_invalid_hyperparameters():
         pass
     else:
         raise AssertionError("Expected invalid beta to fail")
+
+
+from layers.batchnorm import BatchNorm
+
+
+def test_momentum_updates_batchnorm_parameters():
+    bn = BatchNorm()
+    bn.forward(np.array([
+        [1.0, 2.0],
+        [3.0, 4.0],
+        [5.0, 6.0],
+    ]))
+
+    model = Sequential([bn])
+    optimizer = Momentum(learning_rate=0.1, beta=0.9)
+
+    bn.dgamma = np.array([2.0, -3.0])
+    bn.dbeta = np.array([4.0, 5.0])
+
+    optimizer.step(model)
+
+    np.testing.assert_allclose(bn.gamma, [0.8, 1.3])
+    np.testing.assert_allclose(bn.beta, [-0.4, -0.5])
+
+    np.testing.assert_allclose(
+        optimizer.velocities[0]["gamma"], [2.0, -3.0]
+    )
+    np.testing.assert_allclose(
+        optimizer.velocities[0]["beta"], [4.0, 5.0]
+    )
